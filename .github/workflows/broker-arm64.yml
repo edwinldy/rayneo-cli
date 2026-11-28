@@ -1,0 +1,43 @@
+name: Release Broker (Linux ARM64)
+
+on:
+  push:
+    tags: ['broker-v*']
+
+permissions:
+  contents: read
+
+jobs:
+  release:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v5
+        with:
+          go-version: stable
+          cache: false
+      - name: Test and build native Linux ARM64 Broker
+        run: |
+          set -euo pipefail
+          test "$(go env GOOS)/$(go env GOARCH)" = linux/arm64
+          go vet ./broker/server
+          go test -race ./broker/server
+          mkdir dist
+          CGO_ENABLED=0 go build -trimpath -ldflags='-s -w' -o dist/rayneo-broker-linux-arm64 ./broker/server
+          cd dist
+          ./rayneo-broker-linux-arm64 -help
+          sha256sum rayneo-broker-linux-arm64 > SHA256SUMS
+      - name: Publish Broker only
+        env:
+          GH_TOKEN: ${{ github.token }}
+        working-directory: dist
+        run: |
+          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag --latest=false \
+            --title "RayNeo Broker ${GITHUB_REF_NAME#broker-} (Linux ARM64)" \
+            --notes "Standalone Linux ARM64 Broker built from commit $GITHUB_SHA. Verify with sha256sum -c SHA256SUMS." \
+            rayneo-broker-linux-arm64 SHA256SUMS

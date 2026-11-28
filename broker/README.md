@@ -129,6 +129,10 @@ Zero external Go dependencies (`broker/server/` lives inside the repository's `g
 | `-state` | `BROKER_STATE_FILE` | `~/.local/share/rayneo-broker/state.json` (or `$XDG_DATA_HOME/rayneo-broker/state.json`, fallback `./broker-state.json`) | Path to persistent state file (written atomically with `0600` perms; auto-purged 24h after expiry) |
 | `-require-https` | `BROKER_REQUIRE_HTTPS` | `false` | When `true`/`1`, rejects requests without TLS or `X-Forwarded-Proto: https` (`426`) |
 
+### Prebuilt Linux ARM64 binary
+
+Tags matching `broker-v*` publish the standalone Go server as `rayneo-broker-linux-arm64` with `SHA256SUMS` in the same GitHub Release. Download both files from the same tag, run `sha256sum -c SHA256SUMS`, then `sudo install -m 0755 rayneo-broker-linux-arm64 /usr/local/bin/rayneo-broker`. For systemd, continue from step 2 below. Broker tags are independent of CLI releases.
+
 ### 1. Build & run binary directly
 
 From the repository root (`rayneo-cli/`):
