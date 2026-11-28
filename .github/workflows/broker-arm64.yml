@@ -1,43 +1,74 @@
-name: Release Broker (Linux ARM64)
+name: Release CLI and Broker (Linux ARM64)
 
 on:
   push:
-    tags: ['broker-v*']
+    tags: ['homepi-*', 'broker-v*']
 
 permissions:
   contents: read
 
 jobs:
-  release:
+  build:
     runs-on: ubuntu-24.04-arm
-    timeout-minutes: 10
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: '1.27.4'
+          cache: false
+      - name: Test and build both binaries from this checkout
+        env:
+          GOTOOLCHAIN: local
+          GOPROXY: 'off'
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test "$(go env GOOS)/$(go env GOARCH)" = linux/arm64
+          [[ "$GITHUB_REF_NAME" =~ ^(homepi-|broker-v)[A-Za-z0-9._-]+$ ]]
+          version="${GITHUB_REF_NAME}+${GITHUB_SHA:0:12}"
+          go vet ./...
+          go test -race ./...
+          test -z "$(git status --porcelain)"
+          out="$RUNNER_TEMP/release"
+          mkdir "$out"
+          export CGO_ENABLED=0
+          go build -trimpath -buildvcs=true -ldflags="-s -w -X main.version=$version" -o "$out/rayneo-linux-arm64" ./cmd/rayneo
+          go build -trimpath -buildvcs=true -ldflags='-s -w' -o "$out/rayneo-broker-linux-arm64" ./broker/server
+          cd "$out"
+          test "$(./rayneo-linux-arm64 -version)" = "rayneo $version"
+          ./rayneo-linux-arm64 help --json | jq -e 'type=="object"' >/dev/null
+          ./rayneo-broker-linux-arm64 -help
+          go version -m rayneo-linux-arm64 rayneo-broker-linux-arm64 > BUILDINFO.txt
+          sha256sum rayneo-linux-arm64 rayneo-broker-linux-arm64 BUILDINFO.txt > SHA256SUMS
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: homepi-arm64
+          path: ${{ runner.temp }}/release/
+          if-no-files-found: error
+          retention-days: 7
+
+  publish:
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
     permissions:
       contents: write
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
-          persist-credentials: false
-      - uses: actions/setup-go@v5
-        with:
-          go-version: stable
-          cache: false
-      - name: Test and build native Linux ARM64 Broker
-        run: |
-          set -euo pipefail
-          test "$(go env GOOS)/$(go env GOARCH)" = linux/arm64
-          go vet ./broker/server
-          go test -race ./broker/server
-          mkdir dist
-          CGO_ENABLED=0 go build -trimpath -ldflags='-s -w' -o dist/rayneo-broker-linux-arm64 ./broker/server
-          cd dist
-          ./rayneo-broker-linux-arm64 -help
-          sha256sum rayneo-broker-linux-arm64 > SHA256SUMS
-      - name: Publish Broker only
+          name: homepi-arm64
+          path: dist
+      - name: Verify and publish without running either binary
         env:
           GH_TOKEN: ${{ github.token }}
         working-directory: dist
         run: |
+          set -euo pipefail
+          sha256sum -c SHA256SUMS
           gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag --latest=false \
-            --title "RayNeo Broker ${GITHUB_REF_NAME#broker-} (Linux ARM64)" \
-            --notes "Standalone Linux ARM64 Broker built from commit $GITHUB_SHA. Verify with sha256sum -c SHA256SUMS." \
-            rayneo-broker-linux-arm64 SHA256SUMS
+            --title "RayNeo CLI + Broker for Linux ARM64 ($GITHUB_REF_NAME)" \
+            --notes "Built from $GITHUB_REPOSITORY@$GITHUB_SHA. See BUILDINFO.txt and verify the assets with sha256sum -c SHA256SUMS." \
+            rayneo-linux-arm64 rayneo-broker-linux-arm64 BUILDINFO.txt SHA256SUMS

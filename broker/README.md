@@ -131,7 +131,7 @@ Zero external Go dependencies (`broker/server/` lives inside the repository's `g
 
 ### Prebuilt Linux ARM64 binary
 
-Tags matching `broker-v*` publish the standalone Go server as `rayneo-broker-linux-arm64` with `SHA256SUMS` in the same GitHub Release. Download both files from the same tag, run `sha256sum -c SHA256SUMS`, then `sudo install -m 0755 rayneo-broker-linux-arm64 /usr/local/bin/rayneo-broker`. For systemd, continue from step 2 below. Broker tags are independent of CLI releases.
+This fork's `homepi-*` tags (and new `broker-v*` tags) build both `rayneo-linux-arm64` and `rayneo-broker-linux-arm64` from the tagged checkout. New releases include `BUILDINFO.txt` and `SHA256SUMS`. Download all four assets from the same tag and run `sha256sum -c SHA256SUMS`. Install the server with `sudo install -m 0755 rayneo-broker-linux-arm64 /usr/local/bin/rayneo-broker`; for systemd, continue from step 2 below. The original `broker-v0.1.0` tag contains only the server.
 
 ### 1. Build & run binary directly
 

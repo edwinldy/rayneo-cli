@@ -43,12 +43,14 @@ rayneo -version
 
 ### 2. 下载预编译二进制
 
-前往 [GitHub Releases](https://github.com/VanceHud/rayneo-cli/releases) 下载对应操作系统（`darwin` / `linux` / `windows`）与架构（`amd64` / `arm64`）的压缩包，解压后将 `rayneo` 放入 `$PATH` 即可。
+**本 fork 的 Linux ARM64 版**：在 [edwinldy/rayneo-cli Releases](https://github.com/edwinldy/rayneo-cli/releases) 选择 `homepi-*` 标签。同一构建发布 CLI（`rayneo-linux-arm64`）、Broker、`BUILDINFO.txt` 和 `SHA256SUMS`。下载四个附件到同一目录，运行 `sha256sum -c SHA256SUMS` 校验后，将 `rayneo-linux-arm64` 以 `rayneo` 为文件名安装到 `$PATH`。`rayneo -version` 显示构建标签和源码提交。
+
+其他平台可从本 fork 检出所需提交，按下节从源码编译。
 
 ### 3. 从源码构建
 
 ```bash
-git clone https://github.com/VanceHud/rayneo-cli.git
+git clone https://github.com/edwinldy/rayneo-cli.git
 cd rayneo-cli
 make build          # 编译至 ./bin/rayneo
 ./bin/rayneo -version
